@@ -66,12 +66,21 @@ async def analyze(video: UploadFile = File(...)):
         return err("unreadable", "The video is empty. Please record again.")
     suffix = Path(video.filename or "v.webm").suffix or ".webm"
     t0 = time.time()
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=True) as f:
-        f.write(data); f.flush()
+    # delete=False + close before reading: on Windows an open NamedTemporaryFile is locked,
+    # so OpenCV could not open it and every upload came back "unreadable".
+    f = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    try:
+        f.write(data); f.close()
         try:
             res = analyze_video(MODEL, f.name, size=MODEL_INFO["size"], device=DEVICE)
-        except ValueError as e:
+        except ValueError:
             return err("unreadable", "Could not read the video, or it is shorter than 1 second. Please record again.")
+    finally:
+        f.close()
+        try:
+            os.unlink(f.name)
+        except OSError:
+            pass
     feats = res["features"]
     warnings = []
     if res["stimulus_onset_s"] is None:

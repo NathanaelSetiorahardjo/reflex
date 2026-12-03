@@ -28,7 +28,11 @@ class ClassicalPupil(nn.Module):
     def _one(self, g):
         h, w = g.shape
         g = cv2.GaussianBlur(g, (5, 5), 0)
-        thr = np.percentile(g, self.p) + 8
+        # Threshold halfway between the darkest pixels (pupil) and the typical level (iris/skin).
+        # A fixed "p-th percentile + 8" broke when the constricted pupil covered < p% of the
+        # crop (threshold landed in the iris), and its edge shifted when the flash brightened the iris.
+        dark = np.percentile(g, 0.5)
+        thr = min(dark + 0.5 * (np.median(g) - dark), np.percentile(g, 30))
         m = (g <= thr).astype(np.uint8)
         k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, k), cv2.MORPH_CLOSE, k)
