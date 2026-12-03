@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F9FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A161B" media="(prefers-color-scheme: dark)">
+<title>REFLEX</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/app.css">
+<script>try{var t=localStorage.getItem('reflex_theme');if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-coach" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a6 6 0 0112 0v1"/><path d="M19 8v6M16 11h6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+</svg>
+
+<div class="phone">
+  <div class="flash-overlay" id="flashOverlay"></div>
+  <header>
+    <button class="icon-btn" id="backBtn" data-action="back" aria-label="Back" style="display:none"><svg><use href="#i-back"/></svg></button>
+    <div class="brand" id="brand"><img src="assets/logo-mark.png" alt=""><span>REFLEX</span></div>
+    <h1 id="title" style="display:none"></h1>
+    <button class="icon-btn theme-btn" id="themeBtn" data-action="toggleTheme" aria-label="Switch light or dark"><svg><use href="#i-moon"/></svg></button>
+  </header>
+  <div id="progressWrap" style="display:none"><div class="progress" id="progress"><i></i><i></i><i></i><i></i></div><div class="progress-label" id="progressLabel"></div></div>
+  <main>
+
+  <!-- HOME -->
+  <section class="screen" id="home">
+    <button class="hero" data-action="start">
+      <span class="t">Start assessment</span>
+      <span class="s">After a hit to the head. Danger-sign check, pupil reflex and a reflex game, about 3 minutes.</span>
+      <span class="go">Begin <svg><use href="#i-arrow"/></svg></span>
+    </button>
+    <div class="section-title"><h3>Athletes</h3><button class="link-btn" data-go="newAthlete">+ Add athlete</button></div>
+    <div class="card list" id="athleteList"></div>
+    <div class="section-title"><h3>Recent assessments</h3><span class="muted" id="logCount"></span></div>
+    <div class="card list" id="logList"></div>
+    <p class="disclaimer">REFLEX is a screening aid, not a medical diagnosis. When in doubt, sit them out.</p>
+    <p class="disclaimer" id="serverStatus"></p>
+  </section>
+
+  <!-- NEW ATHLETE -->
+  <section class="screen" id="newAthlete">
+    <h2>New athlete</h2>
+    <div><label for="aName">Name</label><input id="aName" placeholder="e.g. Richard" autocomplete="off"></div>
+    <div class="row"><div style="flex:1"><label for="aAge">Age</label><input id="aAge" type="number" inputmode="numeric" value="20"></div>
+      <div style="flex:1.4"><label for="aSport">Sport</label><select id="aSport"><option>Basketball</option><option>Futsal</option><option>Badminton</option><option>Football</option><option>Volleyball</option><option>Other</option></select></div></div>
+    <div><label for="aPos">Position (optional)</label><input id="aPos" placeholder="e.g. Point guard" autocomplete="off"></div>
+    <button class="btn primary" data-action="saveAthlete">Save athlete</button>
+  </section>
+
+  <!-- PICK ATHLETE -->
+  <section class="screen" id="pick">
+    <h2>Who was hit?</h2>
+    <div class="card list" id="pickList"></div>
+    <button class="btn ghost" data-go="newAthlete">+ New athlete</button>
+  </section>
+
+  <!-- MODE -->
+  <section class="screen" id="mode">
+    <div class="row"><div class="avatar" id="modeAvatar"></div><div><h3 id="modeName"></h3><div class="muted" id="modeSub"></div></div></div>
+    <h2>Compare against</h2>
+    <button class="choice" id="mPer" data-mode="personal"><span class="dot"></span><span><h3>Their own baseline</h3><span class="muted" id="perDesc"></span></span></button>
+    <button class="choice" id="mPop" data-mode="population"><span class="dot"></span><span><h3>Typical healthy values</h3><span class="muted">Works without a baseline. Less precise, because people differ.</span></span></button>
+    <button class="btn primary" data-action="beginTests">Continue</button>
+    <button class="link-btn" data-action="beginBaseline">Record a healthy baseline instead</button>
+  </section>
+
+  <!-- DANGER SIGNS (SCAT6-style red flags) -->
+  <section class="screen" id="flags">
+    <h2>Check for danger signs first</h2>
+    <p class="lead">Ask and look. Tap any that apply.</p>
+    <div class="flags" id="flagList"></div>
+    <button class="btn primary" id="flagsNone" data-action="flagsNone">None of these. Continue</button>
+    <button class="btn danger" id="flagsYes" data-action="flagsYes" style="display:none"><svg><use href="#i-alert"/></svg>Danger sign present</button>
+  </section>
+
+  <!-- EMERGENCY -->
+  <section class="screen" id="emergency">
+    <div class="alert"><h2 style="color:var(--remove)">Stop. Get medical help now.</h2><p style="margin-top:8px">A danger sign means this could be serious. Do not continue the test. Do not let the athlete return to play or leave alone.</p></div>
+    <a class="btn danger" href="tel:112"><svg><use href="#i-phone"/></svg>Call emergency 112</a>
+    <div class="card"><ul class="steps-list"><li>Keep the athlete still. Do not move them if there is neck pain.</li><li>Stay with them and watch breathing and alertness.</li><li>Share this record with the medical team.</li></ul></div>
+    <button class="btn ghost" data-action="logEmergency">Save to log and finish</button>
+  </section>
+
+  <!-- EYE PREP (coach) -->
+  <section class="screen" id="eyePrep">
+    <h2>Pupil reflex test</h2>
+    <div class="who"><svg><use href="#i-coach"/></svg>You hold the phone. The athlete sits still.</div>
+    <div class="card"><ul class="steps-list">
+      <li>Move to shade, away from direct sunlight.</li>
+      <li>Athlete looks past the phone at something far away.</li>
+      <li>Hold the phone 10–15 cm from one eye. Fit the eye in the circle.</li>
+      <li>The light flashes once. The athlete must not blink. 4 seconds.</li></ul></div>
+    <button class="btn primary" data-action="openCamera"><svg><use href="#i-eye"/></svg>Open camera</button>
+    <label class="btn ghost" style="margin:0"><svg><use href="#i-upload"/></svg>Upload a video instead<input type="file" id="videoFile" accept="video/*" hidden></label>
+  </section>
+
+  <!-- EYE TEST -->
+  <section class="screen" id="eyeTest">
+    <div class="cam"><video id="video" playsinline muted autoplay></video>
+      <div class="guide"><div></div></div><div class="count" id="eyeCount"></div><div class="hud" id="eyeHud">Fit the eye inside the circle</div>
+      <div class="nocam" id="noCam" style="display:none"></div></div>
+    <button class="btn primary" id="eyeStart" data-action="recordEye">Start 4-second recording</button>
+  </section>
+
+  <!-- HANDOFF to athlete -->
+  <section class="screen calm" id="gamePrep">
+    <h2>Hand the phone to the athlete</h2>
+    <div class="who"><svg><use href="#i-hand"/></svg>The athlete holds the phone and plays. About 1 minute.</div>
+    <div class="card"><ul class="steps-list">
+      <li><span><b>Speed.</b> A circle appears. Tap it as fast as you can. 12 times.</span></li>
+      <li><span><b>Focus.</b> Tap only the teal circles. Do not tap the red squares. 16 shapes.</span></li></ul>
+      <div class="legend" style="margin-top:14px"><span><i style="background:var(--go);border-radius:50%"></i>Tap</span><span><i style="background:var(--nogo);border-radius:4px"></i>Don't tap</span></div></div>
+    <button class="btn primary" data-action="startGame">I'm ready, start</button>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen calm" id="game">
+    <div class="row between"><b id="gameTitle"></b><span class="muted" id="gameProg"></span></div>
+    <div class="arena" id="arena"></div>
+  </section>
+
+  <!-- GAME SUMMARY -->
+  <section class="screen" id="gameSum">
+    <h2>Give the phone back to the coach</h2>
+    <div class="stats">
+      <div class="stat"><span>Avg reaction</span><b id="sRT"></b></div><div class="stat"><span>Consistency</span><b id="sSD"></b></div>
+      <div class="stat"><span>Focus accuracy</span><b id="sAcc"></b></div><div class="stat"><span>Wrong taps</span><b id="sFA"></b></div></div>
+    <button class="btn primary" data-action="analyze">See the result</button>
+  </section>
+
+  <!-- ANALYZING -->
+  <section class="screen" id="analyzing">
+    <h2>Analyzing</h2>
+    <div class="card checklist" id="anaList"></div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section class="screen" id="problem">
+    <h2>Couldn't read the eye video</h2>
+    <div class="warn" id="problemMsg"></div>
+    <button class="btn primary" data-action="retryEye">Record the eye again</button>
+    <button class="btn ghost" data-action="continueWithout">Use the reflex game only</button>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="result">
+    <div class="status" id="statusBox"><div class="who-line" id="resWho"></div><h2 id="resStatus"></h2><p id="resRec"></p></div>
+    <div id="resWarnings" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="card" id="plrCard"><div class="row between"><h3>Pupil light reflex</h3><span class="pill tag" id="plrTag"></span></div>
+      <canvas class="chart" id="plrChart" width="700" height="300"></canvas>
+      <table id="plrTable"></table></div>
+    <div class="card"><h3>Reflex game</h3><table id="cogTable"></table></div>
+    <div class="row"><button class="btn ghost" data-action="share"><svg><use href="#i-share"/></svg>Share</button><button class="btn primary" data-go="home">Done</button></div>
+    <p class="disclaimer">Not a diagnosis. Reference values are prototype values. Symptoms can appear hours later.</p>
+  </section>
+
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/api.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/game.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

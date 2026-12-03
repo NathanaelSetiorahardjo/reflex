@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REFLEX Pupil Labeler</title>
+<style>
+:root{--bg:#0b0f14;--panel:#131a22;--line:#243140;--text:#e8eef5;--muted:#8a9bb0;--accent:#2ee6a6;--warn:#ffb020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 280px;gap:16px}
+@media(max-width:800px){.wrap{grid-template-columns:1fr}}
+h1{font-size:18px;margin:0 0 4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+canvas{width:100%;border-radius:10px;background:#000;cursor:crosshair;display:block}
+button,label.btn{background:#1a232e;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer;display:inline-block}
+button.primary{background:var(--accent);color:#04110c;border:0;font-weight:650}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.muted{color:var(--muted);font-size:13px;line-height:1.5}
+kbd{background:#1a232e;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+#list{max-height:340px;overflow:auto;font-size:12px}
+#list div{padding:3px 6px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between}
+#list div.cur{background:#1a232e}
+.ok{color:var(--accent)}.none{color:var(--warn)}.skip{color:var(--muted)}
+input[type=text]{background:#1a232e;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px;width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h1>REFLEX pupil labeler</h1>
+      <p class="muted" id="hint">Load the frames you were assigned.</p>
+      <canvas id="cv" width="900" height="600"></canvas>
+      <div class="row">
+        <button onclick="undo()">Undo <kbd>U</kbd></button>
+        <button onclick="resetZoom()">Re-zoom <kbd>Z</kbd></button>
+        <button onclick="mark('none')">No pupil / blink <kbd>B</kbd></button>
+        <button onclick="mark('skip')">Bad frame <kbd>S</kbd></button>
+        <button onclick="move(-1)">‹ Prev <kbd>←</kbd></button>
+        <button class="primary" onclick="next()">Save &amp; next <kbd>Enter</kbd></button>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <label class="muted">Your name (goes in the export filename)</label>
+      <input type="text" id="who" placeholder="e.g. gavinn">
+      <div class="row"><label class="btn">Load frames<input type="file" id="files" accept="image/*" multiple hidden></label>
+        <label class="btn">Import labels<input type="file" id="imp" accept=".json" hidden></label></div>
+      <div class="row"><button class="primary" onclick="exportLabels()">Export labels (.json)</button></div>
+      <div class="bar"><i id="prog" style="width:0"></i></div>
+      <p class="muted" id="count"></p>
+      <div id="list"></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <p class="muted"><b>How:</b><br>1. Click the <b>center of the pupil</b> to zoom in.<br>2. Click <b>6–10 points on the pupil edge</b> (the black circle, not the iris). Go all the way around.<br>3. <kbd>Enter</kbd> saves and goes to the next frame.<br><br>Pupil hidden by a blink or glare? Press <kbd>B</kbd>. Blurry or no eye? Press <kbd>S</kbd>.<br><br>Labels autosave in this browser. Export the .json when done and send it to the team.</p>
+    </div>
+  </div>
+</div>
+<script>
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+let files = [], idx = 0, img = null, zoom = null, pts = [];
+let labels = {};
+try{ labels = JSON.parse(localStorage.getItem('reflex_labels') || '{}') }catch(e){}
+try{ document.getElementById('who').value = localStorage.getItem('reflex_who') || '' }catch(e){}
+document.getElementById('who').oninput = e => { try{ localStorage.setItem('reflex_who', e.target.value) }catch(_){} };
+const save = () => { try{ localStorage.setItem('reflex_labels', JSON.stringify(labels)) }catch(e){} };
+
+document.getElementById('files').onchange = e => {
+  files = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name));
+  idx = files.findIndex(f => !labels[f.name]); if(idx < 0) idx = 0; load();
+};
+document.getElementById('imp').onchange = async e => {
+  const t = await e.target.files[0].text(); Object.assign(labels, JSON.parse(t)); save(); renderList(); load();
+};
+function load(){
+  if(!files.length) return;
+  const f = files[idx], url = URL.createObjectURL(f);
+  img = new Image(); img.onload = () => {
+    const lab = labels[f.name];
+    pts = lab && lab.points ? lab.points.map(p => p.slice()) : [];
+    zoom = null;
+    if(pts.length){ const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length, cy = pts.reduce((s,p)=>s+p[1],0)/pts.length; setZoom(cx, cy) }
+    draw(); renderList();
+  };
+  img.src = url;
+}
+function fit(){ // full-image view transform
+  const s = Math.min(cv.width / img.width, cv.height / img.height);
+  return { s, ox:(cv.width - img.width * s) / 2, oy:(cv.height - img.height * s) / 2 };
+}
+function setZoom(cx, cy){
+  const half = Math.min(img.width, img.height) * 0.14; // show ~28% of the short side
+  zoom = { x0:cx - half * 1.5, y0:cy - half, w:half * 3, h:half * 2 };
+}
+function view(){ if(!zoom) return fit(); const s = cv.width / zoom.w; return { s, ox:-zoom.x0 * s, oy:-zoom.y0 * s } }
+function draw(){
+  g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); if(!img) return;
+  const v = view(); g.imageSmoothingEnabled = true;
+  g.drawImage(img, v.ox, v.oy, img.width * v.s, img.height * v.s);
+  const P = p => [p[0] * v.s + v.ox, p[1] * v.s + v.oy];
+  if(pts.length >= 3){
+    const c = [pts.reduce((s,p)=>s+p[0],0)/pts.length, pts.reduce((s,p)=>s+p[1],0)/pts.length];
+    const sorted = pts.slice().sort((a, b) => Math.atan2(a[1]-c[1], a[0]-c[0]) - Math.atan2(b[1]-c[1], b[0]-c[0]));
+    g.beginPath(); sorted.forEach((p, i) => { const q = P(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]) }); g.closePath();
+    g.fillStyle = '#2ee6a633'; g.fill(); g.strokeStyle = '#2ee6a6'; g.lineWidth = 2; g.stroke();
+  }
+  pts.forEach(p => { const q = P(p); g.beginPath(); g.arc(q[0], q[1], 5, 0, 7); g.fillStyle = '#ff4d5e'; g.fill() });
+  const lab = labels[files[idx].name];
+  document.getElementById('hint').innerHTML = `<b>${files[idx].name}</b> · ${idx + 1}/${files.length} · ` +
+    (!zoom ? 'click the pupil center to zoom' : pts.length < 5 ? `click the pupil edge (${pts.length}/5+ points)` : `${pts.length} points · Enter to save`) +
+    (lab && lab.status !== 'ok' ? ` · marked <b>${lab.status}</b>` : '');
+}
+cv.onclick = e => {
+  if(!img) return;
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+  const v = view(), ix = (x - v.ox) / v.s, iy = (y - v.oy) / v.s;
+  if(!zoom) setZoom(ix, iy); else pts.push([Math.round(ix * 10) / 10, Math.round(iy * 10) / 10]);
+  draw();
+};
+function undo(){ pts.pop(); draw() }
+function resetZoom(){ zoom = null; draw() }
+function mark(status){ labels[files[idx].name] = { status }; save(); move(1) }
+function next(){
+  if(!files.length) return;
+  if(pts.length >= 5){ labels[files[idx].name] = { status:'ok', points:pts, w:img.width, h:img.height }; save(); move(1) }
+  else alert('Click at least 5 points on the pupil edge, or press B / S.');
+}
+function move(d){ idx = Math.max(0, Math.min(files.length - 1, idx + d)); load() }
+function renderList(){
+  const done = files.filter(f => labels[f.name]).length;
+  document.getElementById('count').textContent = `${done} / ${files.length} labeled`;
+  document.getElementById('prog').style.width = (files.length ? 100 * done / files.length : 0) + '%';
+  document.getElementById('list').innerHTML = files.map((f, i) => { const l = labels[f.name];
+    return `<div class="${i === idx ? 'cur' : ''}" onclick="idx=${i};load()"><span>${f.name}</span><span class="${l ? l.status : ''}">${l ? (l.status === 'ok' ? '✓' : l.status) : ''}</span></div>` }).join('');
+}
+function exportLabels(){
+  const mine = {}; files.forEach(f => { if(labels[f.name]) mine[f.name] = labels[f.name] });
+  const data = Object.keys(mine).length ? mine : labels;
+  const who = (document.getElementById('who').value || 'me').replace(/[^a-z0-9_-]/gi, '');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
+  a.download = `labels_${who}.json`; a.click();
+}
+document.onkeydown = e => {
+  if(e.target.tagName === 'INPUT') return;
+  if(e.key === 'Enter') next(); else if(e.key === 'u' || e.key === 'U') undo(); else if(e.key === 'z' || e.key === 'Z') resetZoom();
+  else if(e.key === 'b' || e.key === 'B') mark('none'); else if(e.key === 's' || e.key === 'S') mark('skip');
+  else if(e.key === 'ArrowLeft') move(-1); else if(e.key === 'ArrowRight') move(1);
+};
+</script>
+</body>
+</html>

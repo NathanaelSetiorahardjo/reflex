@@ -1,0 +1,52 @@
+/* =====================================================================
+   REFLEX THEME — every color, font, radius and spacing lives here.
+   Palette taken from the REFLEX logo:
+     cyan #0EBEDD · aqua #5FDAE1 · deep teal #0196B1 · ink teal #248498 · mist #D4FBFD
+   Light theme is the default (best in daylight at the court). Dark theme
+   follows the phone setting or the toggle on the home screen.
+   Athlete-facing screens (.calm) are always dim, for light sensitivity.
+   ===================================================================== */
+:root{
+  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --fs-display:28px; --fs-title:20px; --fs-body:16px; --fs-small:14px; --fs-tiny:12px;
+  --radius:18px; --radius-btn:14px; --radius-pill:99px;
+  --gap:14px; --pad:20px; --tap:56px;              /* min height of every button */
+
+  /* brand */
+  --brand:#0EBEDD; --brand-2:#5FDAE1; --brand-deep:#0196B1; --brand-ink:#1F7A8C; --brand-mist:#D4FBFD;
+
+  /* light surfaces */
+  --bg:#F4F9FA; --bg-outer:#E3EEF1; --panel:#FFFFFF; --panel-2:#EAF4F6; --line:#D6E5E9;
+  --text:#0D2730; --muted:#55717B;
+  --accent:#007C93;            /* primary buttons: white text on it passes WCAG AA */
+  --accent-2:var(--brand);     /* highlights, chart line */
+  --on-accent:#FFFFFF;
+  --chart:var(--brand-deep);
+
+  /* result states (text color, used on a light tint of itself) */
+  --clear:#11804A; --monitor:#A15C00; --remove:#C0262D;
+  --go:#0EA5C4; --nogo:#E5484D;
+  --shadow:0 1px 2px rgba(13,39,48,.06),0 4px 16px rgba(13,39,48,.06);
+}
+:root[data-theme="dark"]{
+  --bg:#0A161B; --bg-outer:#050C0F; --panel:#10232A; --panel-2:#163039; --line:#21424D;
+  --text:#E4F3F6; --muted:#8EAFB8;
+  --accent:#2CCFE8; --accent-2:#5FDAE1; --on-accent:#04232B; --chart:#5FDAE1;
+  --clear:#3DD68C; --monitor:#FFB224; --remove:#FF6369; --go:#2CCFE8; --nogo:#FF6369;
+  --shadow:none;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A161B; --bg-outer:#050C0F; --panel:#10232A; --panel-2:#163039; --line:#21424D;
+    --text:#E4F3F6; --muted:#8EAFB8;
+    --accent:#2CCFE8; --accent-2:#5FDAE1; --on-accent:#04232B; --chart:#5FDAE1;
+    --clear:#3DD68C; --monitor:#FFB224; --remove:#FF6369; --go:#2CCFE8; --nogo:#FF6369;
+    --shadow:none;
+  }
+}
+/* Athlete-facing screens: dim, low glare, regardless of theme */
+.calm{
+  --bg:#0A161B; --panel:#10232A; --panel-2:#163039; --line:#21424D;
+  --text:#E4F3F6; --muted:#8EAFB8; --accent:#2CCFE8; --on-accent:#04232B;
+  --go:#2CCFE8; --nogo:#FF6369; --shadow:none;
+}
