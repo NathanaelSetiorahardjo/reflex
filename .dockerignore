@@ -1,0 +1,10 @@
+.git
+data
+runs
+notebooks
+tools
+docs/screens
+*.zip
+__pycache__
+*.pyc
+.pytest_cache
