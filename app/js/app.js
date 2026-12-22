@@ -207,7 +207,13 @@ async function analyze(){
       go('problem'); return;
     }
     // A pupil needs roughly 200 ms to react. A near-zero latency means the eye was misread, so never score it.
-    const lat = cur.plr.features.latency;
+    // The other way round: real pupils change by roughly 100-200 %/s at most, and start reacting while the light is still on.
+    // Far beyond that, the tracker jumped between frames (blink, refocus, movement), so there is no reflex to score.
+    const { latency:lat, mcv, mdv } = cur.plr.features, MAX_SPEED = 500;
+    if(mcv > MAX_SPEED || mdv > MAX_SPEED || lat > 1000 * (R.config.flashOff - R.config.flashOn)){
+      cur.plr = null; $('problemMsg').textContent = 'The pupil numbers from this video are not possible for a real eye, usually because of a blink, the camera refocusing or a shaky phone. This is a recording problem, not a result. Hold still and record again.';
+      go('problem'); return;
+    }
     if(lat != null && lat < 100){
       cur.plr = null; $('problemMsg').textContent = 'The pupil reading was not reliable. Fit the whole eye inside the circle, hold still, and record again.';
       go('problem'); return;
