@@ -200,6 +200,12 @@ async function analyze(){
     const r = await R.api.analyze(cur.video, cur.videoOpts || {});
     if(!r.ok){ $('problemMsg').textContent = r.message; go('problem'); return }
     cur.plr = R.fromApi(r.result);
+    // A pupil needs roughly 200 ms to react. A near-zero latency means the eye was misread, so never score it.
+    const lat = cur.plr.features.latency;
+    if(lat != null && lat < 100){
+      cur.plr = null; $('problemMsg').textContent = 'The pupil reading was not reliable. Fit the whole eye inside the circle, hold still, and record again.';
+      go('problem'); return;
+    }
   }else{ await sleep(700); cur.plr = R.simulatePLR() }
   for(let i = 1; i <= names.length; i++){ anaSteps(names, i); fx.play('step'); await sleep(380) }
   finish();
