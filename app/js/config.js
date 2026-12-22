@@ -26,7 +26,7 @@ R.RED_FLAGS = [
   'Getting more confused, drowsy or hard to wake', 'Vomiting', 'Increasingly restless, agitated or aggressive',
 ];
 R.REC = {
-  CLEAR: 'No objective signs found. Safe to return, but keep watching: symptoms can appear hours later.',
+  CLEAR: 'No signs found by this test. It cannot rule out a concussion. Keep watching: symptoms can appear hours later.',
   MONITOR: 'Keep the athlete on the sideline. Re-test in 15 minutes and watch for headache, nausea, or confusion.',
   REMOVE: 'Stop play now. The athlete must not return today and should be seen by a doctor.'
 };
