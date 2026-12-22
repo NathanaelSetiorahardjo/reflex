@@ -12,10 +12,14 @@ const STEP_NAMES = ['', 'Step 1 of 4 · Danger signs', 'Step 2 of 4 · Pupil ref
 
 // one assessment in progress
 let cur = { athlete:null, mode:'population', baselineRun:false, video:null, cog:null, plr:null };
-let backTo = null;
+let backTo = null, curId = null;
+const fx = R.fx, sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function go(id){
-  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+// dir 'back' slides the new screen in from the left, anything else from the right
+function go(id, dir){
+  const back = dir === 'back' || (dir !== 'fwd' && curId && BACK[curId] === id);
+  document.querySelectorAll('.screen').forEach(s => { const on = s.id === id; s.classList.toggle('active', on); if(on) s.classList.toggle('from-back', back) });
+  curId = id;
   const home = id === 'home';
   $('brand').style.display = home ? 'flex' : 'none'; $('themeBtn').style.display = home ? '' : 'none';
   $('title').style.display = home ? 'none' : ''; $('title').textContent = TITLES[id] || '';
@@ -25,12 +29,25 @@ function go(id){
   if(st){ [...$('progress').children].forEach((b, i) => b.classList.toggle('on', i < st)); $('progressLabel').textContent = STEP_NAMES[st] }
   // dim the whole phone while the athlete uses it
   document.querySelector('.phone').classList.toggle('calm', id === 'game' || id === 'gamePrep' || id === 'eyeTest');
+  document.querySelector('.phone').classList.toggle('vf-on', id === 'eyeTest');   // full-screen camera: hide header and steps
   if(id !== 'eyeTest') R.camera.close();
   if(id === 'home') renderHome();
   if(id === 'pick') renderPick();
+  if(id === 'emergency') fx.play('remove');
+  if(id === 'problem') fx.play('error');
   document.querySelector('main').scrollTop = 0;
 }
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400) }
+function toast(msg, sound){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400); if(sound) fx.play(sound) }
+function syncSound(){ const on = !fx.muted, b = $('soundBtn');
+  b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Sound on. Tap to mute' : 'Sound off. Tap to turn on');
+  b.querySelector('use').setAttribute('href', on ? '#i-sound' : '#i-mute') }
+// numbers count up quickly instead of popping in (skipped with reduced motion)
+function countUp(el, to, fmt, ms){
+  if(fx.reduced() || !isFinite(to)){ el.textContent = fmt(to); return }
+  const t0 = performance.now(), dur = ms || 700;
+  const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = fmt(to * (1 - Math.pow(1 - k, 3))); if(k < 1) requestAnimationFrame(step) };
+  el.textContent = fmt(0); requestAnimationFrame(step);
+}
 const statusLabel = s => s === 'REMOVE' ? 'REMOVE FROM PLAY' : s;
 
 // ---------------------------------------------------------------- home / athletes
@@ -47,9 +64,9 @@ function renderPick(){
   $('pickList').innerHTML = D.athletes.map(a => `<div class="item" data-athlete="${a.id}"><div class="row"><div class="avatar">${esc(a.name[0])}</div><b>${esc(a.name)}</b></div><span class="muted">›</span></div>`).join('');
 }
 function saveAthlete(){
-  const name = $('aName').value.trim(); if(!name){ toast('Enter a name'); return }
+  const name = $('aName').value.trim(); if(!name){ toast('Enter a name', 'error'); $('aName').focus(); return }
   const a = { id:Date.now(), name, age:+$('aAge').value || null, sport:$('aSport').value, pos:$('aPos').value.trim(), baseline:null };
-  D.athletes.push(a); D.save(); $('aName').value = ''; $('aPos').value = ''; toast('Athlete saved'); pickAthlete(a.id);
+  D.athletes.push(a); D.save(); $('aName').value = ''; $('aPos').value = ''; toast('Athlete saved', 'saved'); pickAthlete(a.id);
 }
 function pickAthlete(id){
   const a = cur.athlete = D.athletes.find(x => x.id === id);
@@ -60,94 +77,177 @@ function pickAthlete(id){
   selectMode(a.baseline ? 'personal' : 'population'); go('mode');
 }
 function selectMode(m){
-  if(m === 'personal' && !cur.athlete.baseline){ toast('No baseline yet for ' + cur.athlete.name); return }
+  if(m === 'personal' && !cur.athlete.baseline){ toast('No baseline yet for ' + cur.athlete.name, 'error'); return false }
+  const changed = cur.mode !== m || !$(m === 'personal' ? 'mPer' : 'mPop').classList.contains('sel');
   cur.mode = m; $('mPop').classList.toggle('sel', m === 'population'); $('mPer').classList.toggle('sel', m === 'personal');
+  return changed;
 }
 
 // ---------------------------------------------------------------- danger signs
 let flagsOn = new Set();
 function renderFlags(){
-  $('flagList').innerHTML = R.RED_FLAGS.map((f, i) => `<button class="flag ${flagsOn.has(i) ? 'on' : ''}" data-flag="${i}"><span class="box"></span>${esc(f)}</button>`).join('');
-  $('flagsNone').style.display = flagsOn.size ? 'none' : ''; $('flagsYes').style.display = flagsOn.size ? '' : 'none';
+  $('flagList').innerHTML = R.RED_FLAGS.map((f, i) => `<button class="flag ${flagsOn.has(i) ? 'on' : ''}" data-flag="${i}" aria-pressed="${flagsOn.has(i)}"><span class="box"></span>${esc(f)}</button>`).join('');
+  syncFlagButtons();
+}
+function syncFlagButtons(){ $('flagsNone').style.display = flagsOn.size ? 'none' : ''; $('flagsYes').style.display = flagsOn.size ? '' : 'none' }
+// toggle in place (no re-render) so only the tapped box animates
+function toggleFlag(btn){
+  const i = +btn.dataset.flag, on = !flagsOn.has(i); on ? flagsOn.add(i) : flagsOn.delete(i);
+  btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); syncFlagButtons(); fx.play(on ? 'on' : 'off');
 }
 function logEmergency(){
   const entry = { time:Date.now(), name:cur.athlete.name, athleteId:cur.athlete.id, mode:'danger signs', status:'REMOVE',
     flags:[...flagsOn].map(i => R.RED_FLAGS[i]), metrics:{} };
-  D.logs.push(entry); D.save(); toast('Saved. Stay with the athlete.'); go('home');
+  D.logs.push(entry); D.save(); toast('Saved. Stay with the athlete.', 'saved'); go('home');
 }
 
 // ---------------------------------------------------------------- eye test
+// HUD: one short line with a colored dot. kind: good | warn | rec | '' (neutral)
+function hud(text, kind){ $('eyeHudText').textContent = text; $('eyeHud').dataset.kind = kind || '' }
+const AIM = {   // live aiming feedback from R.camera.startMeter
+  good:['Looks good · tap the button to record', 'good'],
+  dark:['Too dark · move to better light', 'warn'],
+  bright:['Too bright · move out of direct sun', 'warn'],
+  shaky:['Hold the phone steady', 'warn'],
+  flat:['Bring the phone closer · fill the circle with the eye', 'warn'],
+};
+function resetEyeUi(){
+  $('eyeRing').classList.remove('ready', 'run', 'done', 'good', 'warn'); $('eyeArc').style.strokeDashoffset = 100;
+  $('eyePre').textContent = ''; $('eyePre').classList.remove('on'); $('eyeRec').classList.remove('on'); $('eyeCount').textContent = '';
+  $('vf').classList.remove('recording', 'counting');
+}
 async function openCamera(){
-  go('eyeTest'); $('noCam').style.display = 'none'; $('eyeStart').disabled = false;
+  if(curId !== 'eyeTest') go('eyeTest');
+  resetEyeUi(); $('noCam').style.display = 'none'; $('eyeStart').disabled = false; hud('Starting camera…');
   try{
     const torch = await R.camera.open($('video'));
-    $('eyeHud').textContent = torch ? 'Fit the eye inside the circle · flashlight ready' : 'Fit the eye inside the circle · screen will flash';
+    $('video').classList.toggle('mirror', R.camera.mirrored());
+    $('vfLight').textContent = torch ? 'Flashlight ready' : 'Screen will flash';
+    $('flipBtn').hidden = !(await R.camera.canFlip());
+    hud('Fit the eye inside the circle');
+    R.camera.startMeter($('video'), $('eyeRing'), m => {
+      if($('vf').classList.contains('counting') || $('vf').classList.contains('recording')) return;
+      const [text, kind] = AIM[m.state]; hud(text, kind);
+      $('eyeRing').classList.toggle('good', kind === 'good'); $('eyeRing').classList.toggle('warn', kind === 'warn');
+    });
   }catch(e){
-    $('noCam').style.display = 'grid';
-    $('noCam').innerHTML = 'Camera not available (' + esc(e.name || 'blocked') + ').<br><br>Go back and upload a video, or tap Start to continue with a simulated recording.';
+    $('noCam').style.display = 'grid'; $('flipBtn').hidden = true; $('vfLight').textContent = '';
+    const why = e.name === 'NotAllowedError' ? 'Camera permission was blocked. Allow the camera for this site in the browser settings, then try again.'
+      : e.name === 'InsecureContext' ? 'The camera only works on a secure (https) link. Open REFLEX from its https address.'
+      : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device.'
+      : 'The camera could not start (' + esc(e.name || 'error') + ').';
+    $('noCam').innerHTML = `<div><b>Camera not available</b><p>${why}</p><p>You can upload a video with the button on the left, or tap the record button to continue with a simulated recording.</p></div>`;
+    hud('No camera', 'warn');
   }
 }
+async function flipCamera(){
+  if($('vf').classList.contains('recording') || $('vf').classList.contains('counting')) return;
+  $('vf').classList.add('flipping'); R.camera.stopMeter();
+  try{ R.camera.facing = R.camera.facing === 'user' ? 'environment' : 'user'; R.store.set('facing', R.camera.facing) }catch(e){}
+  await openCamera(); setTimeout(() => $('vf').classList.remove('flipping'), 250);
+}
+// 3-2-1 get-ready, then 4 silent seconds of recording with a ring that fills up.
+// The countdown is visual + vibration only: a sound before the flash would change pupil size.
 async function recordEye(){
-  $('eyeStart').disabled = true; $('eyeHud').textContent = "Hold still · don't blink";
-  cur.video = await R.camera.record(s => $('eyeCount').textContent = s || '');
-  $('eyeCount').textContent = ''; R.camera.close(); toast(cur.video ? 'Eye recorded ✓' : 'No video recorded, demo curve will be used');
+  const ring = $('eyeRing'), arc = $('eyeArc'), pre = $('eyePre');
+  $('eyeStart').disabled = true; resetEyeUi(); ring.classList.add('ready'); $('vf').classList.add('counting');
+  hud('Get ready · eye wide open, look far away');
+  for(const k of [3, 2, 1]){
+    pre.textContent = k; pre.classList.remove('on'); void pre.offsetWidth; pre.classList.add('on');
+    fx.buzz('tick'); await sleep(800);
+    if(curId !== 'eyeTest') return;                         // coach went back
+  }
+  pre.classList.remove('on'); pre.textContent = ''; ring.classList.remove('ready');
+  ring.classList.add('run'); $('eyeRec').classList.add('on'); $('vf').classList.replace('counting', 'recording'); hud("Recording · don't blink", 'rec');
+  fx.quiet(true);                                           // no sound, no vibration while recording
+  R.camera.stopMeter();                                     // keep the phone's full attention on recording
+  cur.videoOpts = { roi:R.camera.roi($('video'), ring), flashOnMs:R.config.flashOnMs };
+  try{
+    cur.video = await R.camera.record((s, f, lit) => {
+      $('eyeCount').textContent = s; arc.style.strokeDashoffset = 100 - 100 * f;
+      hud(lit ? 'Light on · keep the eye open' : "Recording · don't blink", 'rec');
+    });
+  }finally{ fx.quiet(false) }
+  $('eyeRec').classList.remove('on'); $('vf').classList.remove('recording'); ring.classList.replace('run', 'done'); hud(cur.video ? 'Got it' : 'Done', 'good');
+  fx.play('done'); await sleep(fx.reduced() ? 300 : 800);
+  R.camera.close(); toast(cur.video ? 'Eye recorded ✓' : 'No video recorded, demo curve will be used');
   go('gamePrep');
 }
-function onVideoFile(e){ const f = e.target.files[0]; if(!f) return; cur.video = f; e.target.value = ''; toast('Video loaded ✓'); go('gamePrep') }
+function onVideoFile(e){ const f = e.target.files[0]; if(!f) return; cur.video = f; cur.videoOpts = {}; e.target.value = ''; toast('Video loaded ✓', 'saved'); go('gamePrep') }
 
 // ---------------------------------------------------------------- game
 async function startGame(){
-  go('game');
-  cur.cog = await R.game.run($('arena'), { title:t => $('gameTitle').textContent = t, progress:p => $('gameProg').textContent = p });
-  $('sRT').textContent = Math.round(cur.cog.rtMean) + ' ms'; $('sSD').textContent = '±' + Math.round(cur.cog.rtSD) + ' ms';
-  $('sAcc').textContent = Math.round(cur.cog.acc) + '%'; $('sFA').textContent = cur.cog.fa;
+  go('game'); $('toast').classList.remove('on'); $('arena').innerHTML = ''; $('gameProg').textContent = '';
+  cur.cog = await R.game.run($('arena'), { title:t => $('gameTitle').textContent = t, progress:p => $('gameProg').textContent = p,
+    bar:f => $('gameBar').style.transform = `scaleX(${f})` });
   go('gameSum');
+  countUp($('sRT'), cur.cog.rtMean, v => Math.round(v) + ' ms'); countUp($('sSD'), cur.cog.rtSD, v => '±' + Math.round(v) + ' ms');
+  countUp($('sAcc'), cur.cog.acc, v => Math.round(v) + '%'); countUp($('sFA'), cur.cog.fa, v => Math.round(v));
 }
 
 // ---------------------------------------------------------------- analysis
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function anaSteps(names, now){ $('anaList').innerHTML = names.map((n, i) => `<div class="${i < now ? 'done' : i === now ? 'now' : ''}"><i></i>${n}</div>`).join('') }
+// update classes in place so only the step that just finished animates
+function anaSteps(names, now){
+  const L = $('anaList'), key = names.join('|');
+  if(L.dataset.key !== key){ L.innerHTML = names.map(n => `<div><i></i>${esc(n)}</div>`).join(''); L.dataset.key = key }
+  [...L.children].forEach((d, i) => { d.className = i < now ? 'done' : i === now ? 'now' : '' });
+}
 async function analyze(){
   const names = ['Tracking the pupil in every frame', 'Measuring the light reflex', 'Scoring the reflex game',
     'Comparing with ' + (cur.mode === 'personal' && !cur.baselineRun ? 'their baseline' : 'typical values')];
   go('analyzing'); anaSteps(names, 0);
-  if(cur.video && R.api.available){
-    const r = await R.api.analyze(cur.video);
+  if(cur.video && (R.api.available || R.config.pupilApi)){
+    const r = await R.api.analyze(cur.video, cur.videoOpts || {});
     if(!r.ok){ $('problemMsg').textContent = r.message; go('problem'); return }
     cur.plr = R.fromApi(r.result);
   }else{ await sleep(700); cur.plr = R.simulatePLR() }
-  for(let i = 1; i <= names.length; i++){ anaSteps(names, i); await sleep(350) }
+  for(let i = 1; i <= names.length; i++){ anaSteps(names, i); fx.play('step'); await sleep(380) }
   finish();
 }
 function finish(){
   const m = { rtMean:cur.cog.rtMean, rtSD:cur.cog.rtSD, acc:cur.cog.acc, ...(cur.plr ? cur.plr.features : {}) };
   if(cur.baselineRun){
-    cur.athlete.baseline = m; D.save(); toast('Baseline saved for ' + cur.athlete.name); go('home'); return;
+    cur.athlete.baseline = m; D.save(); toast('Baseline saved for ' + cur.athlete.name, 'done'); go('home'); return;
   }
   showResult(m);
 }
+// status icon marks: check = clear, clock hands = keep watching, cross = remove from play
+const MARKS = { CLEAR:'M15 24.5l6.5 6.5L33.5 18', MONITOR:'M24 13.5V25l7.5 4.5', REMOVE:'M17 17l14 14M31 17L17 31' };
 function showResult(m){
   const { rows, status } = R.score(m, cur.mode, cur.athlete.baseline);
-  $('statusBox').className = 'status ' + status;
+  $('statusBox').className = 'status ' + status; $('resMark').setAttribute('d', MARKS[status]);
   $('resWho').textContent = cur.athlete.name + ' · ' + (cur.mode === 'personal' ? 'vs personal baseline' : 'vs reference ranges');
   $('resStatus').textContent = statusLabel(status); $('resRec').textContent = R.REC[status];
   $('resWarnings').innerHTML = (cur.plr ? cur.plr.warnings : ['No eye video: result is based on the reflex game only.']).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const tbl = keys => '<tr><th>Metric</th><th>Now</th><th>' + (cur.mode === 'personal' ? 'Baseline' : 'Typical') + '</th><th></th></tr>' +
-    rows.filter(r => keys.includes(r.k)).map(r => `<tr><td>${R.LABEL[r.k][0]}</td><td>${Math.round(r.v)} ${R.LABEL[r.k][1]}</td><td class="muted">${Math.round(r.ref)}</td><td class="${r.z > 1.5 ? 'flag' : 'ok'}">${r.z > 2 ? '▲▲' : r.z > 1.5 ? '▲' : '✓'}</td></tr>`).join('');
+    rows.filter(r => keys.includes(r.k)).map(r => `<tr><td>${R.LABEL[r.k][0]}</td><td>${Math.round(r.v)} ${R.LABEL[r.k][1]}</td><td class="muted">${Math.round(r.ref)}</td><td class="${r.z > 1.5 ? 'flag-cell' : 'ok'}">${r.z > 2 ? '▲▲' : r.z > 1.5 ? '▲' : '✓'}</td></tr>`).join('');
   $('plrCard').style.display = cur.plr ? '' : 'none';
   if(cur.plr){
-    $('plrTag').textContent = cur.plr.simulated ? 'SIMULATED · offline demo' : 'MEASURED · ' + (cur.plr.model ? cur.plr.model.name : '');
-    $('plrTable').innerHTML = tbl(R.PUPIL_KEYS); drawPLR(cur.plr);
+    $('plrTag').textContent = cur.plr.simulated ? 'SIMULATED · offline demo' : 'MEASURED · ' + (cur.plr.model ? (/U-Net/.test(cur.plr.model.name) ? 'U-Net model' : cur.plr.model.name) : '');
+    $('plrTable').innerHTML = tbl(R.PUPIL_KEYS);
   }
   $('cogTable').innerHTML = tbl(R.GAME_KEYS);
   const entry = { time:Date.now(), name:cur.athlete.name, athleteId:cur.athlete.id, mode:cur.mode, status, metrics:m, simulated:!!(cur.plr && cur.plr.simulated) };
   D.logs.push(entry); D.save(); cur.last = entry;
   go('result');
+  // the verdict sounds when its ring has finished drawing; the pupil curve then traces itself
+  const r = fx.reduced();
+  setTimeout(() => { if(curId === 'result') fx.play(status.toLowerCase()) }, r ? 0 : 520);
+  if(cur.plr) animatePLR(cur.plr, r ? 0 : 650, r ? 0 : 1100);
 }
-function drawPLR(p){
+function animatePLR(p, delay, ms){
+  const id = animatePLR.id = (animatePLR.id || 0) + 1;
+  if(!ms){ drawPLR(p, 1); return }
+  drawPLR(p, 0); const t0 = performance.now() + delay;
+  const step = now => { if(id !== animatePLR.id) return; const k = Math.max(0, Math.min(1, (now - t0) / ms));
+    drawPLR(p, k); if(k < 1) requestAnimationFrame(step) };
+  requestAnimationFrame(step);
+}
+// frac (0-1): how much of the curve to draw, left to right
+function drawPLR(p, frac){
   const c = $('plrChart'), g = c.getContext('2d'), W = c.width, H = c.height, pad = 40, css = getComputedStyle(document.documentElement);
   const col = n => css.getPropertyValue(n).trim();
-  const T = Math.max(4, p.t[p.t.length - 1] || 4), lo = Math.min(55, ...p.d) - 3;
+  const T = Math.max(4, p.t[p.t.length - 1] || 4), lo = Math.min(55, ...p.d.filter(v => v != null)) - 3;
   const x = t => pad + (t / T) * (W - pad - 10), y = v => 10 + (105 - v) / (105 - lo) * (H - pad - 10);
   g.clearRect(0, 0, W, H); g.font = '20px ' + col('--font');
   if(p.onset != null){ g.fillStyle = col('--panel-2'); g.fillRect(x(p.onset), 10, x(p.offset != null ? p.offset : T) - x(p.onset), H - pad - 10);
@@ -155,8 +255,15 @@ function drawPLR(p){
   g.strokeStyle = col('--line'); g.lineWidth = 1; g.fillStyle = col('--muted');
   [100, 80, 60].filter(v => v > lo).forEach(v => { g.beginPath(); g.moveTo(pad, y(v)); g.lineTo(W - 10, y(v)); g.stroke(); g.fillText(v + '%', 0, y(v) + 6) });
   for(let t = 0; t <= T; t++) g.fillText(t + 's', x(t) - 8, H - 10);
-  g.strokeStyle = col('--chart'); g.lineWidth = 4; g.beginPath();
-  p.t.forEach((t, i) => i ? g.lineTo(x(t), y(p.d[i])) : g.moveTo(x(t), y(p.d[i]))); g.stroke();
+  const tEnd = (frac == null ? 1 : frac) * p.t[p.t.length - 1];
+  g.strokeStyle = col('--chart'); g.lineWidth = 4; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
+  let hx = null, hy = null, pen = false;              // null = gap (no usable frame): lift the pen, never draw 0
+  for(let i = 0; i < p.t.length && p.t[i] <= tEnd; i++){
+    if(p.d[i] == null){ pen = false; continue }
+    hx = x(p.t[i]); hy = y(p.d[i]); pen ? g.lineTo(hx, hy) : g.moveTo(hx, hy); pen = true;
+  }
+  g.stroke();
+  if(frac < 1 && hx != null){ g.fillStyle = col('--chart'); g.beginPath(); g.arc(hx, hy, 7, 0, 7); g.fill() }
 }
 async function share(){
   const e = cur.last; if(!e) return; const M = e.metrics, r = v => v == null ? '–' : Math.round(v);
@@ -169,27 +276,34 @@ async function share(){
 
 // ---------------------------------------------------------------- wiring
 const actions = {
-  back: () => go(backTo || 'home'),
+  back: () => go(backTo || 'home', 'back'),
   start: () => go('pick'),
-  saveAthlete, openCamera, recordEye, startGame, analyze, share,
+  saveAthlete, openCamera, recordEye, flipCamera, startGame, analyze, share,
   beginTests: () => { cur.baselineRun = false; cur.video = null; cur.plr = null; flagsOn = new Set(); renderFlags(); go('flags') },
   flagsNone: () => go('eyePrep'),
   flagsYes: () => go('emergency'),
   logEmergency,
+  toggleSound: () => { fx.setMuted(!fx.muted); syncSound(); toast(fx.muted ? 'Sound off' : 'Sound on') },
   toggleTheme: () => { const root = document.documentElement, dark = getComputedStyle(root).getPropertyValue('--bg').trim().toLowerCase() === '#0a161b';
     root.dataset.theme = dark ? 'light' : 'dark'; R.store.set('theme', root.dataset.theme) },
   beginBaseline: () => { cur.baselineRun = true; cur.video = null; cur.plr = null; toast('Baseline: athlete must be healthy and rested'); go('eyePrep') },
   retryEye: () => { cur.video = null; go('eyePrep') },
   continueWithout: () => { cur.plr = null; finish() },
+  tour: () => R.onboard.open(),
 };
 document.addEventListener('click', e => {
+  // soft press sound for plain buttons; choices, flags and the sound toggle have their own
+  const pressed = e.target.tagName !== 'INPUT' && e.target.closest('button, a.btn, label.btn, .item[data-athlete]');
+  if(pressed && !pressed.disabled && !pressed.matches('[data-flag], [data-mode], #soundBtn, .choice.disabled')) fx.play('tap');
   const a = e.target.closest('[data-action]'); if(a){ actions[a.dataset.action](); return }
   const g = e.target.closest('[data-go]'); if(g){ go(g.dataset.go); return }
-  const m = e.target.closest('[data-mode]'); if(m){ selectMode(m.dataset.mode); return }
+  const m = e.target.closest('[data-mode]'); if(m){ if(selectMode(m.dataset.mode)) fx.play('select'); return }
   const at = e.target.closest('[data-athlete]'); if(at){ pickAthlete(+at.dataset.athlete); return }
-  const fl = e.target.closest('[data-flag]'); if(fl){ const i = +fl.dataset.flag; flagsOn.has(i) ? flagsOn.delete(i) : flagsOn.add(i); renderFlags(); return }
+  const fl = e.target.closest('[data-flag]'); if(fl){ toggleFlag(fl); return }
 });
-$('videoFile').addEventListener('change', onVideoFile);
+document.querySelectorAll('.video-pick').forEach(i => i.addEventListener('change', onVideoFile));
+syncSound();
 go('home');
+R.onboard.open();                               // every launch starts with the walkthrough; Skip / Get started goes home
 R.api.health().then(() => renderHome());
 })();

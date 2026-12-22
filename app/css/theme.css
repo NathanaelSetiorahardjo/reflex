@@ -12,6 +12,10 @@
   --radius:18px; --radius-btn:14px; --radius-pill:99px;
   --gap:14px; --pad:20px; --tap:56px;              /* min height of every button */
 
+  /* motion: short and soft. Reduced-motion users get fades only (see app.css) */
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-pop:cubic-bezier(.3,1.45,.55,1); --ease-draw:cubic-bezier(.65,0,.35,1);
+  --t-press:.12s; --t-screen:.26s;
+
   /* brand */
   --brand:#0EBEDD; --brand-2:#5FDAE1; --brand-deep:#0196B1; --brand-ink:#1F7A8C; --brand-mist:#D4FBFD;
 

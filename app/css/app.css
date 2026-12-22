@@ -1,16 +1,20 @@
-/* Layout and components. Uses only variables from theme.css. Motion is minimal on purpose
-   (light-sensitive users); prefers-reduced-motion removes the rest. */
+/* Layout and components. Uses only variables from theme.css.
+   Motion answers what the user did (press, select, finish) and stays small and short, because
+   athletes may be light sensitive. prefers-reduced-motion turns movement into simple fades. */
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:var(--bg-outer);color:var(--text);font-family:var(--font);font-size:var(--fs-body);line-height:1.4}
 body{display:flex;justify-content:center;align-items:center}
 button,input,select{font-family:inherit}
+button,a,label,.item,.target,.arena{touch-action:manipulation}
+button,.btn,.item,.hero,.choice,.flag{-webkit-user-select:none;user-select:none}
 .phone{width:100%;max-width:420px;height:100%;max-height:880px;background:var(--bg);color:var(--text);position:relative;overflow:hidden;display:flex;flex-direction:column;transition:background .2s}
 @media(min-width:520px){.phone{border-radius:32px;height:840px;box-shadow:0 20px 60px rgba(0,0,0,.18)}}
 
 /* header */
 header{display:flex;align-items:center;gap:10px;padding:16px var(--pad) 8px;min-height:64px}
-.icon-btn{background:none;border:0;color:var(--text);width:44px;height:44px;border-radius:12px;display:grid;place-items:center;cursor:pointer;margin-left:-10px}
-.icon-btn:hover{background:var(--panel-2)}
+.icon-btn{background:none;border:0;color:var(--text);width:44px;height:44px;border-radius:12px;display:grid;place-items:center;cursor:pointer;margin-left:-10px;transition:transform var(--t-press) var(--ease),background-color .15s}
+@media (hover:hover){.icon-btn:hover{background:var(--panel-2)}}
+.icon-btn:active{transform:scale(.88);background:var(--panel-2)}
 .icon-btn svg{width:24px;height:24px}
 header h1{font-size:18px;font-weight:700;flex:1}
 .brand{display:flex;align-items:center;gap:10px;flex:1}
@@ -18,17 +22,24 @@ header h1{font-size:18px;font-weight:700;flex:1}
 .brand span{font-weight:500;letter-spacing:.32em;color:var(--brand-ink);font-size:17px}
 :root[data-theme="dark"] .brand span{color:var(--brand-2)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .brand span{color:var(--brand-2)}}
-.theme-btn{margin-left:auto;margin-right:-10px}
+.hdr-actions{margin-left:auto;margin-right:-10px;display:flex;gap:2px}
+.hdr-actions .icon-btn{margin-left:0}
+#soundBtn[aria-pressed="false"]{color:var(--muted)}
 
 /* progress */
 .progress{display:flex;gap:6px;padding:0 var(--pad) 6px}
-.progress i{flex:1;height:4px;border-radius:4px;background:var(--line)}
-.progress i.on{background:var(--accent)}
+.progress i{flex:1;height:4px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.progress i::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .45s var(--ease)}
+.progress i.on::after{transform:none}
 .progress-label{padding:0 var(--pad);font-size:var(--fs-tiny);color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 
 main{flex:1;overflow-y:auto;padding:10px var(--pad) 28px}
 .screen{display:none;flex-direction:column;gap:var(--gap)}
-.screen.active{display:flex}
+.screen.active{display:flex;animation:screen-in var(--t-screen) var(--ease) both}
+.screen.active.from-back{animation-name:screen-back}
+@keyframes screen-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes screen-back{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
 h2{font-size:var(--fs-display);font-weight:750;line-height:1.15;letter-spacing:-.01em}
 h3{font-size:17px;font-weight:700}
 .lead{color:var(--muted);font-size:var(--fs-body)}
@@ -38,7 +49,9 @@ h3{font-size:17px;font-weight:700}
 .section-title h3{font-size:15px;color:var(--muted);font-weight:650}
 
 /* buttons */
-.btn{min-height:var(--tap);border:0;border-radius:var(--radius-btn);padding:14px 18px;font-size:var(--fs-body);font-weight:700;cursor:pointer;width:100%;background:var(--panel-2);color:var(--text);display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.btn{min-height:var(--tap);border:0;border-radius:var(--radius-btn);padding:14px 18px;font-size:var(--fs-body);font-weight:700;cursor:pointer;width:100%;background:var(--panel-2);color:var(--text);display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;transition:transform var(--t-press) var(--ease),filter .15s,opacity .2s}
+.btn:active:not(:disabled),.hero:active,.choice:active,.flag:active{transform:scale(.97)}
+.btn.primary:active:not(:disabled),.hero:active{filter:brightness(.92)}
 .btn.primary{background:var(--accent);color:var(--on-accent)}
 .btn.danger{background:var(--remove);color:#fff}
 .btn.ghost{background:none;border:1.5px solid var(--line)}
@@ -47,14 +60,17 @@ h3{font-size:17px;font-weight:700}
 .link-btn{background:none;border:0;color:var(--accent);font-weight:700;font-size:var(--fs-small);cursor:pointer;padding:8px 4px}
 
 /* hero (start) */
-.hero{background:var(--accent);color:var(--on-accent);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:14px;cursor:pointer;border:0;text-align:left;width:100%}
+.hero{background:var(--accent);color:var(--on-accent);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:14px;cursor:pointer;border:0;text-align:left;width:100%;transition:transform var(--t-press) var(--ease),filter .15s}
+.hero .go svg{transition:transform .2s var(--ease)}
+.hero:active .go svg{transform:translateX(4px)}
 .hero .t{font-size:22px;font-weight:750}
 .hero .s{opacity:.85;font-size:var(--fs-small)}
 .hero .go{display:flex;align-items:center;justify-content:space-between;font-weight:700}
 .hero svg{width:28px;height:28px}
 
 /* lists */
-.list .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;min-height:var(--tap);border-bottom:1px solid var(--line);cursor:pointer}
+.list .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;min-height:var(--tap);border-bottom:1px solid var(--line);cursor:pointer;transition:opacity .15s}
+.list .item[data-athlete]:active{opacity:.55}
 .list .item:last-child{border-bottom:0}
 .avatar{width:40px;height:40px;border-radius:50%;background:var(--panel-2);display:grid;place-items:center;font-weight:750;color:var(--accent);flex:none}
 .row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}
@@ -70,14 +86,18 @@ input,select{width:100%;min-height:52px;padding:12px 14px;border-radius:12px;bor
 input:focus,select:focus,.btn:focus-visible,.hero:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
 
 /* choice cards (mode, red flags) */
-.choice{display:flex;gap:14px;align-items:flex-start;border:1.5px solid var(--line);border-radius:var(--radius);padding:16px;background:var(--panel);cursor:pointer;text-align:left;width:100%;color:var(--text)}
+.choice{display:flex;gap:14px;align-items:flex-start;border:1.5px solid var(--line);border-radius:var(--radius);padding:16px;background:var(--panel);cursor:pointer;text-align:left;width:100%;color:var(--text);transition:transform var(--t-press) var(--ease),border-color .2s,background-color .2s}
 .choice.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 .choice .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;margin-top:2px;display:grid;place-items:center}
 .choice.sel .dot{border-color:var(--accent);background:var(--accent)}
 .choice.sel .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--on-accent)}
+.choice.sel .dot{animation:pop .28s var(--ease-pop)}
 .choice.disabled{opacity:.5}
 .flags{display:flex;flex-direction:column;gap:8px}
-.flag{display:flex;align-items:center;gap:12px;min-height:var(--tap);padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer;font-size:var(--fs-body);color:var(--text);text-align:left;width:100%}
+.flag{display:flex;align-items:center;gap:12px;min-height:var(--tap);padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer;font-size:var(--fs-body);color:var(--text);text-align:left;width:100%;transition:transform var(--t-press) var(--ease),border-color .2s,background-color .2s}
+.flag .box{transition:background-color .15s,border-color .15s}
+.flag.on .box{animation:pop .28s var(--ease-pop)}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
 .flag .box{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:none;display:grid;place-items:center}
 .flag.on{border-color:var(--remove);background:color-mix(in srgb,var(--remove) 8%,var(--panel))}
 .flag.on .box{background:var(--remove);border-color:var(--remove)}
@@ -96,17 +116,98 @@ input:focus,select:focus,.btn:focus-visible,.hero:focus-visible{outline:3px soli
 .cam{position:relative;border-radius:22px;overflow:hidden;background:#000;aspect-ratio:3/4}
 .cam video{width:100%;height:100%;object-fit:cover}
 .cam .guide{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.cam .guide div{width:58%;aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 0 0 999px rgba(0,0,0,.55)}
+.cam .guide .ring{width:58%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);position:relative;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring .track{fill:none;stroke:rgba(255,255,255,.75);stroke-width:1.4}
+.ring .arc{fill:none;stroke:var(--brand-2);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.ring:not(.run):not(.done) .arc{opacity:0}
+.ring.done .arc{stroke:var(--clear)}
+.ring .pre{font-size:64px;font-weight:800;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);opacity:0}
+.ring .pre.on{animation:count-in .5s var(--ease) both}
+.ring.ready{animation:breathe 1.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(.965)}}
 .cam .hud{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-weight:700;color:#fff;text-shadow:0 1px 4px #000;padding:0 16px}
-.cam .count{position:absolute;top:14px;right:16px;font-size:34px;font-weight:800;color:#fff}
+.cam .rec{position:absolute;top:14px;right:16px;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:800;color:#fff;opacity:0;transition:opacity .2s}
+.cam .rec.on{opacity:1}
+.cam .rec i{width:10px;height:10px;border-radius:50%;background:var(--nogo);animation:blink-dot 1s steps(2,start) infinite}
+@keyframes blink-dot{to{visibility:hidden}}
 .cam .nocam{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:#cfe3e8;font-size:var(--fs-small)}
 .flash-overlay{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
 
+/* full-screen viewfinder (eye test): looks and feels like the phone's camera app */
+.phone.vf-on header,.phone.vf-on #progressWrap{display:none}
+.phone.vf-on main{padding:0;overflow:hidden}
+#eyeTest.active{position:absolute;inset:0;gap:0;z-index:5}
+.cam.vf{aspect-ratio:auto;height:100%;border-radius:0}
+@media(min-width:520px){.cam.vf{border-radius:32px}}
+.cam.vf video{position:absolute;inset:0;transition:opacity .25s,filter .25s}
+.cam.vf video.mirror{transform:scaleX(-1)}
+.cam.vf.flipping video{opacity:0;filter:blur(8px)}
+.cam.vf .guide .ring{width:66%;box-shadow:0 0 0 999px rgba(4,14,18,.58);transition:transform .3s var(--ease)}
+.ring .track{transition:stroke .3s,stroke-width .3s}
+.ring.good .track{stroke:var(--brand-2);stroke-width:2.2}
+.ring.warn .track{stroke:#FFB224;stroke-dasharray:3 3}
+/* corner brackets like a camera focus box */
+.cam.vf .guide .ring::before{content:"";position:absolute;inset:-14px;border-radius:50%;
+  background:conic-gradient(from -20deg,#fff 0 40deg,transparent 40deg 90deg,#fff 90deg 130deg,transparent 130deg 180deg,#fff 180deg 220deg,transparent 220deg 270deg,#fff 270deg 310deg,transparent 310deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));
+  opacity:.5;transition:opacity .3s,inset .3s var(--ease)}
+.cam.vf .guide .ring.good::before{opacity:.95;inset:-8px}
+.cam.vf.recording .guide .ring::before,.cam.vf.counting .guide .ring::before{opacity:0}
+
+.vf-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px 30px;
+  background:linear-gradient(rgba(0,0,0,.55),transparent);z-index:2}
+.vf-btn{width:48px;height:48px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;cursor:pointer;flex:none;
+  background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform var(--t-press) var(--ease),background-color .15s,opacity .2s}
+.vf-btn:active{transform:scale(.88);background:rgba(255,255,255,.26)}
+.vf-btn svg{width:24px;height:24px}
+.vf-btn[hidden]{display:grid;visibility:hidden}
+.vf-chip{font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:7px 12px;border-radius:99px}
+.vf-chip:empty{display:none}
+.cam.vf .rec{position:static;margin-left:auto;background:rgba(0,0,0,.35);padding:6px 12px;border-radius:99px;font-size:17px}
+
+.cam.vf .hud{bottom:calc(132px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);display:flex;align-items:center;gap:9px;
+  max-width:calc(100% - 40px);width:max-content;padding:10px 16px;border-radius:99px;font-size:14px;text-shadow:none;
+  background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background-color .3s;z-index:2}
+.hud-dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.6);flex:none;transition:background-color .3s}
+.hud[data-kind="good"] .hud-dot{background:#3DD68C;box-shadow:0 0 0 4px rgba(61,214,140,.22)}
+.hud[data-kind="warn"] .hud-dot{background:#FFB224}
+.hud[data-kind="rec"] .hud-dot{background:#FF6369;animation:blink-dot 1s steps(2,start) infinite}
+
+.vf-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-around;
+  padding:26px 26px calc(26px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6));z-index:2}
+.cam.vf.recording .vf-bottom .vf-btn,.cam.vf.counting .vf-bottom .vf-btn{opacity:0;pointer-events:none}
+.cam.vf.recording .vf-top .vf-btn,.cam.vf.counting .vf-top .vf-btn{opacity:.35;pointer-events:none}
+/* shutter: white ring with a red dot; turns into a stop square while recording */
+.shutter{width:78px;height:78px;border-radius:50%;border:4px solid #fff;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform var(--t-press) var(--ease)}
+.shutter span{width:60px;height:60px;border-radius:50%;background:#FF6369;transition:width .25s var(--ease),height .25s var(--ease),border-radius .25s var(--ease),transform .15s var(--ease)}
+.shutter:active:not(:disabled) span{transform:scale(.88)}
+.shutter:disabled{cursor:default}
+.cam.vf.counting .shutter span{width:52px;height:52px;opacity:.7}
+.cam.vf.recording .shutter span{width:30px;height:30px;border-radius:8px}
+.cam.vf .nocam{z-index:1;background:#050C0F}
+.cam.vf .nocam > div{max-width:300px;display:flex;flex-direction:column;gap:10px}
+.cam.vf .nocam b{font-size:18px;color:#fff}
+
 /* game (always calm) */
 .arena{position:relative;height:440px;border-radius:22px;background:var(--panel);border:1px solid var(--line);overflow:hidden;touch-action:manipulation;user-select:none}
-.target{position:absolute;cursor:pointer;transform:translate(-50%,-50%)}
-.arena .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}
-.arena .count-big{font-size:56px;font-weight:800;color:var(--text)}
+/* targets pop in from 80% size but at full color, so they are visible from the first frame (no reaction-time bias) */
+.target{position:absolute;cursor:pointer;transform:translate(-50%,-50%);animation:target-in .09s var(--ease) both}
+.target.gone{pointer-events:none;animation:target-out .2s ease-in both}
+@keyframes target-in{from{transform:translate(-50%,-50%) scale(.8)}to{transform:translate(-50%,-50%) scale(1)}}
+@keyframes target-out{to{transform:translate(-50%,-50%) scale(.6);opacity:0}}
+.ripple{position:absolute;transform:translate(-50%,-50%);border:3px solid var(--go);pointer-events:none;animation:ripple .42s ease-out both}
+.ripple.wrong{border-color:var(--nogo)}
+@keyframes ripple{from{opacity:.9;transform:translate(-50%,-50%) scale(.9)}to{opacity:0;transform:translate(-50%,-50%) scale(1.9)}}
+.float-ms{position:absolute;transform:translate(-50%,-50%);pointer-events:none;font-weight:750;font-size:15px;color:var(--muted);white-space:nowrap;animation:float-up .75s ease-out both}
+@keyframes float-up{from{opacity:0;transform:translate(-50%,-50%)}20%{opacity:1}to{opacity:0;transform:translate(-50%,-180%)}}
+.arena .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px;pointer-events:none}
+.arena .count-big{font-size:64px;font-weight:800;color:var(--text);animation:count-in .5s var(--ease) both}
+@keyframes count-in{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:none}}
+.arena .intro{display:flex;flex-direction:column;gap:8px;animation:fade-in .3s both;font-size:var(--fs-body);line-height:1.5}
+.arena .intro b{font-size:22px;color:var(--text)}
+.gbar{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:-4px}
+.gbar i{display:block;height:100%;width:100%;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .3s var(--ease)}
 .legend{display:flex;gap:16px;justify-content:center;font-size:var(--fs-small);color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:8px}
 .legend i{width:18px;height:18px;display:inline-block}
@@ -118,16 +219,28 @@ input:focus,select:focus,.btn:focus-visible,.hero:focus-visible{outline:3px soli
 
 /* analysis progress (no spinner: calm) */
 .checklist{display:flex;flex-direction:column;gap:14px;padding:8px 2px}
-.checklist div{display:flex;gap:12px;align-items:center;color:var(--muted);font-weight:600}
+.checklist div{display:flex;gap:12px;align-items:center;color:var(--muted);font-weight:600;transition:color .2s}
 .checklist div i{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
-.checklist div.now{color:var(--text)}.checklist div.now i{border-color:var(--accent)}
-.checklist div.done{color:var(--text)}.checklist div.done i{background:var(--accent);border-color:var(--accent)}
+.checklist div.now{color:var(--text)}.checklist div.now i{border-color:var(--accent);animation:breathe 1.2s ease-in-out infinite}
+.checklist div.done{color:var(--text)}.checklist div.done i{background:var(--accent);border-color:var(--accent);animation:pop .3s var(--ease-pop)}
 .checklist div.done i::after{content:"";width:9px;height:5px;border:solid var(--on-accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
 
 /* result */
 .status{border-radius:22px;padding:22px}
+.status-head{display:flex;align-items:center;gap:12px}
+.status-ic{width:44px;height:44px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.status-ic .halo{stroke-width:3;opacity:.35;stroke-dasharray:100;stroke-dashoffset:0}
+.status-ic .mark{stroke-width:3.6;stroke-dasharray:100;stroke-dashoffset:0}
 .status .who-line{font-size:var(--fs-small);font-weight:650;opacity:.85}
-.status h2{margin:6px 0 8px}
+.status h2{margin:12px 0 8px}
+/* result reveal: ring draws, mark draws, verdict rises, then the details follow */
+#result.active .status-ic .halo{animation:draw .6s var(--ease-draw) both}
+#result.active .status-ic .mark{animation:draw .35s .5s var(--ease) both}
+#result.active .status h2{animation:rise .45s .35s var(--ease) both}
+#result.active .status p{animation:rise .45s .45s var(--ease) both}
+#result.active .reveal{animation:rise .45s var(--d,.5s) var(--ease) both}
+@keyframes draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .status p{font-size:var(--fs-body);color:var(--text)}
 .status.CLEAR{background:color-mix(in srgb,var(--clear) 12%,var(--panel));border:1.5px solid var(--clear);color:var(--clear)}
 .status.MONITOR{background:color-mix(in srgb,var(--monitor) 12%,var(--panel));border:1.5px solid var(--monitor);color:var(--monitor)}
@@ -140,7 +253,15 @@ td.flag-cell{color:var(--monitor);font-weight:800}td.ok{color:var(--clear);font-
 canvas.chart{width:100%;height:150px;margin:6px 0}
 .warn{background:color-mix(in srgb,var(--monitor) 12%,var(--panel));color:var(--text);border-left:4px solid var(--monitor);border-radius:10px;padding:10px 12px;font-size:var(--fs-small)}
 .disclaimer{font-size:var(--fs-tiny);color:var(--muted);text-align:center}
-.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:var(--fs-small);font-weight:600;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none;max-width:90%;text-align:center}
-.toast.on{opacity:1}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.toast{position:absolute;left:50%;bottom:24px;transform:translate(-50%,10px);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:var(--fs-small);font-weight:600;opacity:0;transition:opacity .2s,transform .25s var(--ease);z-index:60;pointer-events:none;max-width:90%;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.phone.calm .toast{background:var(--panel-2);color:var(--text)}   /* no bright pill on the dim athlete screens */
+/* Reduced motion: no movement, no pulsing. Screens and results still fade so changes stay noticeable. */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .screen.active,.screen.active.from-back{animation:fade-in .2s both!important}
+  .cam .rec i{animation:none!important}
+}
 .calm{color:var(--text)}
+
+.tour-btn{align-self:center;margin-top:-4px}

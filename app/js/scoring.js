@@ -31,7 +31,22 @@ R.simulatePLR = function(){
 };
 // Backend result -> the same shape as simulatePLR
 R.fromApi = function(j){
+  if(j._source === 'space' || j.plr !== undefined) return R.fromSpace(j);
   const f = j.features;
   return { t:j.curve.t, d:j.curve.diameter_rel, onset:j.stimulus_onset_s, offset:j.stimulus_offset_s, simulated:false, warnings:j.warnings || [], model:j.model,
     features:{ latency:f.latency_ms, amplitude:f.amplitude_pct, mcv:f.max_constr_vel_pct_s, mdv:f.max_dil_vel_pct_s } };
+};
+// Team pupil API (Hugging Face) result -> same shape. The API works in mm; the app scores relative sizes,
+// so diameters become % of the pre-flash size and speeds %/s. null = gap (closed eye, too dark, no pupil).
+R.fromSpace = function(j){
+  const p = j.plr || {}, c = j.curve || { t_s:[], diameter_mm:[] }, fl = j.flash || {};
+  const firstUsable = c.diameter_mm.find(v => v != null);
+  const base = p.baseline_mm || firstUsable || 1;
+  const rel = v => v == null ? null : 100 * v / base;
+  const pct = v => v == null ? null : 100 * v / base;
+  const warnings = ((j.quality && j.quality.warnings) || []).map(w => R.API_WARNINGS[w.code] || w.message_id || w.code);
+  if(!j.plr && !warnings.length) warnings.push(R.API_WARNINGS.flash_not_detected);
+  return { t:c.t_s, d:c.diameter_mm.map(rel), onset:fl.onset_s != null ? fl.onset_s : null, offset:fl.offset_s != null ? fl.offset_s : null,
+    simulated:false, warnings, model:j.model, quality:j.quality,
+    features: j.plr ? { latency:p.latency_ms, amplitude:p.constriction_pct, mcv:pct(p.max_constriction_velocity_mm_s), mdv:pct(p.max_dilation_velocity_mm_s) } : {} };
 };

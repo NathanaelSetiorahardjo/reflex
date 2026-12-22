@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/onboarding.css">
 <script>try{var t=localStorage.getItem('reflex_theme');if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}</script>
 </head>
 <body>
@@ -26,6 +27,9 @@
   <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0014.3 4.9L20 16"/><path d="M20 21v-5h-5"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
 </svg>
 
@@ -35,7 +39,10 @@
     <button class="icon-btn" id="backBtn" data-action="back" aria-label="Back" style="display:none"><svg><use href="#i-back"/></svg></button>
     <div class="brand" id="brand"><img src="assets/logo-mark.png" alt=""><span>REFLEX</span></div>
     <h1 id="title" style="display:none"></h1>
-    <button class="icon-btn theme-btn" id="themeBtn" data-action="toggleTheme" aria-label="Switch light or dark"><svg><use href="#i-moon"/></svg></button>
+    <div class="hdr-actions">
+      <button class="icon-btn" id="themeBtn" data-action="toggleTheme" aria-label="Switch light or dark"><svg><use href="#i-moon"/></svg></button>
+      <button class="icon-btn" id="soundBtn" data-action="toggleSound" aria-label="Sound" aria-pressed="true"><svg><use href="#i-sound"/></svg></button>
+    </div>
   </header>
   <div id="progressWrap" style="display:none"><div class="progress" id="progress"><i></i><i></i><i></i><i></i></div><div class="progress-label" id="progressLabel"></div></div>
   <main>
@@ -51,6 +58,7 @@
     <div class="card list" id="athleteList"></div>
     <div class="section-title"><h3>Recent assessments</h3><span class="muted" id="logCount"></span></div>
     <div class="card list" id="logList"></div>
+    <button class="link-btn tour-btn" data-action="tour">How REFLEX works</button>
     <p class="disclaimer">REFLEX is a screening aid, not a medical diagnosis. When in doubt, sit them out.</p>
     <p class="disclaimer" id="serverStatus"></p>
   </section>
@@ -109,15 +117,26 @@
       <li>Hold the phone 10–15 cm from one eye. Fit the eye in the circle.</li>
       <li>The light flashes once. The athlete must not blink. 4 seconds.</li></ul></div>
     <button class="btn primary" data-action="openCamera"><svg><use href="#i-eye"/></svg>Open camera</button>
-    <label class="btn ghost" style="margin:0"><svg><use href="#i-upload"/></svg>Upload a video instead<input type="file" id="videoFile" accept="video/*" hidden></label>
+    <label class="btn ghost" style="margin:0"><svg><use href="#i-upload"/></svg>Upload a video instead<input type="file" id="videoFile" class="video-pick" accept="video/*" hidden></label>
   </section>
 
   <!-- EYE TEST -->
   <section class="screen" id="eyeTest">
-    <div class="cam"><video id="video" playsinline muted autoplay></video>
-      <div class="guide"><div></div></div><div class="count" id="eyeCount"></div><div class="hud" id="eyeHud">Fit the eye inside the circle</div>
+    <!-- full-screen viewfinder, laid out like a phone camera app -->
+    <div class="cam vf" id="vf"><video id="video" playsinline muted autoplay></video>
+      <div class="guide"><div class="ring" id="eyeRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="49"/><circle class="arc" id="eyeArc" cx="50" cy="50" r="49" pathLength="100"/></svg><span class="pre" id="eyePre"></span></div></div>
+      <div class="vf-top">
+        <button class="vf-btn" data-action="back" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <span class="vf-chip" id="vfLight"></span>
+        <div class="rec" id="eyeRec"><i></i><span id="eyeCount"></span></div>
+      </div>
+      <div class="hud" id="eyeHud" role="status" aria-live="polite"><i class="hud-dot"></i><span id="eyeHudText">Starting camera…</span></div>
+      <div class="vf-bottom">
+        <label class="vf-btn" aria-label="Upload a video instead"><svg><use href="#i-upload"/></svg><input type="file" class="video-pick" accept="video/*" hidden></label>
+        <button class="shutter" id="eyeStart" data-action="recordEye" aria-label="Start 4-second recording"><span></span></button>
+        <button class="vf-btn" id="flipBtn" data-action="flipCamera" aria-label="Switch front or back camera"><svg><use href="#i-flip"/></svg></button>
+      </div>
       <div class="nocam" id="noCam" style="display:none"></div></div>
-    <button class="btn primary" id="eyeStart" data-action="recordEye">Start 4-second recording</button>
   </section>
 
   <!-- HANDOFF to athlete -->
@@ -134,6 +153,7 @@
   <!-- GAME -->
   <section class="screen calm" id="game">
     <div class="row between"><b id="gameTitle"></b><span class="muted" id="gameProg"></span></div>
+    <div class="gbar"><i id="gameBar"></i></div>
     <div class="arena" id="arena"></div>
   </section>
 
@@ -162,13 +182,15 @@
 
   <!-- RESULT -->
   <section class="screen" id="result">
-    <div class="status" id="statusBox"><div class="who-line" id="resWho"></div><h2 id="resStatus"></h2><p id="resRec"></p></div>
-    <div id="resWarnings" style="display:flex;flex-direction:column;gap:8px"></div>
-    <div class="card" id="plrCard"><div class="row between"><h3>Pupil light reflex</h3><span class="pill tag" id="plrTag"></span></div>
+    <div class="status" id="statusBox">
+      <div class="status-head"><svg class="status-ic" viewBox="0 0 48 48" aria-hidden="true"><circle class="halo" cx="24" cy="24" r="21" pathLength="100"/><path class="mark" id="resMark" pathLength="100" d=""/></svg><div class="who-line" id="resWho"></div></div>
+      <h2 id="resStatus"></h2><p id="resRec"></p></div>
+    <div id="resWarnings" class="reveal" style="display:flex;flex-direction:column;gap:8px;--d:.45s"></div>
+    <div class="card reveal" id="plrCard" style="--d:.55s"><div class="row between"><h3>Pupil light reflex</h3><span class="pill tag" id="plrTag"></span></div>
       <canvas class="chart" id="plrChart" width="700" height="300"></canvas>
       <table id="plrTable"></table></div>
-    <div class="card"><h3>Reflex game</h3><table id="cogTable"></table></div>
-    <div class="row"><button class="btn ghost" data-action="share"><svg><use href="#i-share"/></svg>Share</button><button class="btn primary" data-go="home">Done</button></div>
+    <div class="card reveal" style="--d:.65s"><h3>Reflex game</h3><table id="cogTable"></table></div>
+    <div class="row reveal" style="--d:.75s"><button class="btn ghost" data-action="share"><svg><use href="#i-share"/></svg>Share</button><button class="btn primary" data-go="home">Done</button></div>
     <p class="disclaimer">Not a diagnosis. Reference values are prototype values. Symptoms can appear hours later.</p>
   </section>
 
@@ -178,10 +200,12 @@
 
 <script src="js/config.js"></script>
 <script src="js/store.js"></script>
+<script src="js/feedback.js"></script>
 <script src="js/api.js"></script>
 <script src="js/camera.js"></script>
 <script src="js/game.js"></script>
 <script src="js/scoring.js"></script>
+<script src="js/onboarding.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

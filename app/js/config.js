@@ -4,6 +4,10 @@ R.config = {
   // Backend URL. '' = same server that serves this page (python backend). When the page is opened
   // as a file (file://) there is no server, so the app falls back to the offline demo.
   apiBase: location.protocol === 'file:' ? null : '',
+  // Team pupil API on Hugging Face (U-Net + MobileNetV2, Kelvin's model, Gavinn's Space). Used first for the
+  // eye video; if it can't be reached the app falls back to apiBase, then to the offline demo. null = off.
+  pupilApi: 'https://blaziooon-reflex.hf.space',
+  flashOnMs: 1000,           // sent with recordings so the API can place the flash if it can't see it
   recordSeconds: 4,          // eye recording length
   flashOn: 1.0, flashOff: 2.0, // flash window inside the recording (seconds)
   game: { speedTargets: 12, warmup: 2, focusShapes: 16, goShare: 0.65, minWait: 500, maxWait: 1300, shapeTimeout: 900 },

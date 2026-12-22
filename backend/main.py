@@ -48,6 +48,15 @@ app = FastAPI(title="REFLEX API", version="0.1")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
+@app.middleware("http")
+async def no_stale_app_files(request, call_next):
+    """Make browsers re-check the web app files on every load, so edits show up after a normal refresh."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 def err(code, message, status=422):
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
 
