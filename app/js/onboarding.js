@@ -4,7 +4,7 @@
 // With reduced motion the cards are static pictures and do not advance by themselves.
 R.onboard = (() => {
   const SLIDES = [
-    { art:`<div class="ob-art a-hello"><span class="rip"></span><span class="rip r2"></span><img class="mark" src="assets/logo-mark.png" alt=""></div>`,
+    { art:`<div class="ob-art a-hello"><span class="rip"></span><span class="rip r2"></span><img class="mark" src="assets/logo-mark.svg" alt=""></div>`,
       h:'Check a head hit<br>in 3 minutes', p:'REFLEX walks you through four quick steps on the sideline. Here is how it goes.' },
     { art:`<div class="ob-art"><div class="a-flags">
         <div class="fl" style="--i:0"><i></i><span style="width:78%"></span></div>
