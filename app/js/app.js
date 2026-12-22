@@ -55,9 +55,9 @@ function renderHome(){
   $('athleteList').innerHTML = D.athletes.map(a => `
     <div class="item" data-athlete="${a.id}"><div class="row"><div class="avatar">${esc(a.name[0])}</div><div><b>${esc(a.name)}</b><div class="muted">${esc(a.sport)}${a.pos ? ' · ' + esc(a.pos) : ''}</div></div></div>
     <span class="pill ${a.baseline ? 'tag' : ''}">${a.baseline ? 'Baseline ✓' : 'No baseline'}</span></div>`).join('') || '<p class="muted">No athletes yet. Add your team first.</p>';
-  $('logCount').textContent = D.logs.length ? D.logs.length + ' total' : '';
+  $('logCount').textContent = D.logs.length ? D.logs.length + ' total · tap one to share' : '';
   $('logList').innerHTML = D.logs.slice().reverse().slice(0, 8).map(l => `
-    <div class="item"><div><b>${esc(l.name)}</b><div class="muted">${new Date(l.time).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })} · ${esc(l.mode)}${l.simulated ? ' · demo' : ''}</div></div><span class="pill ${l.status}">${statusLabel(l.status)}</span></div>`).join('') || '<p class="muted">No assessments yet.</p>';
+    <div class="item" data-log="${l.time}" role="button" tabindex="0" aria-label="Share this report"><div><b>${esc(l.name)}</b><div class="muted">${new Date(l.time).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })} · ${esc(l.mode)}${l.simulated ? ' · demo' : ''}</div></div><span class="pill ${l.status}">${statusLabel(l.status)}</span></div>`).join('') || '<p class="muted">No assessments yet.</p>';
   $('serverStatus').textContent = R.api.available ? 'Online · pupil model: ' + (R.api.model ? R.api.model.name : '?') : 'Offline demo · pupil curve is simulated';
 }
 function renderPick(){
@@ -200,6 +200,12 @@ async function analyze(){
     const r = await R.api.analyze(cur.video, cur.videoOpts || {});
     if(!r.ok){ $('problemMsg').textContent = r.message; go('problem'); return }
     cur.plr = R.fromApi(r.result);
+    // No reaction found AND the flash was never seen in the video: the light missed the eye, so there is nothing to score.
+    // (If the flash was seen and the pupil still did not react, that is scored: it can be a real sign.)
+    if(cur.plr.features.latency == null && cur.plr.flashSource && cur.plr.flashSource !== 'detected'){
+      cur.plr = null; $('problemMsg').textContent = 'The flash was not seen on the eye, so the pupil reflex could not be measured. Move to a dimmer place, check that the light turns on, and record again.';
+      go('problem'); return;
+    }
     // A pupil needs roughly 200 ms to react. A near-zero latency means the eye was misread, so never score it.
     const lat = cur.plr.features.latency;
     if(lat != null && lat < 100){
@@ -233,7 +239,8 @@ function showResult(m){
     $('plrTable').innerHTML = tbl(R.PUPIL_KEYS);
   }
   $('cogTable').innerHTML = tbl(R.GAME_KEYS);
-  const entry = { time:Date.now(), name:cur.athlete.name, athleteId:cur.athlete.id, mode:cur.mode, status, metrics:m, simulated:!!(cur.plr && cur.plr.simulated) };
+  const entry = { time:Date.now(), name:cur.athlete.name, athleteId:cur.athlete.id, mode:cur.mode, status, metrics:m, simulated:!!(cur.plr && cur.plr.simulated),
+    eye:!!cur.plr, over:rows.filter(r => r.z > 1.5).map(r => r.k) };
   D.logs.push(entry); D.save(); cur.last = entry;
   go('result');
   // the verdict sounds when its ring has finished drawing; the pupil curve then traces itself
@@ -271,11 +278,18 @@ function drawPLR(p, frac){
   g.stroke();
   if(frac < 1 && hx != null){ g.fillStyle = col('--chart'); g.beginPath(); g.arc(hx, hy, 7, 0, 7); g.fill() }
 }
-async function share(){
-  const e = cur.last; if(!e) return; const M = e.metrics, r = v => v == null ? '–' : Math.round(v);
-  const txt = `REFLEX screening report\nAthlete: ${e.name}\nTime: ${new Date(e.time).toLocaleString()}\nMode: ${e.mode}\nResult: ${statusLabel(e.status)}\n` +
-    (M.latency != null ? `Pupil latency ${r(M.latency)} ms, constriction ${r(M.amplitude)}%${e.simulated ? ' (simulated)' : ''}\n` : '') +
-    `Avg reaction ${r(M.rtMean)} ms, focus accuracy ${r(M.acc)}%\nRecommendation: ${R.REC[e.status]}\nNote: screening aid only, not a medical diagnosis.`;
+function reportText(e){
+  const M = e.metrics || {}, val = k => M[k] == null ? 'not measured' : Math.round(M[k]) + ' ' + R.LABEL[k][1];
+  const lines = keys => keys.map(k => `- ${R.LABEL[k][0]}: ${val(k)}${over.includes(k) ? '  <-- flagged' : ''}`).join('\n');
+  const over = e.over || (e.mode === 'population' ? R.score(M, 'population').rows.filter(r => r.z > 1.5).map(r => r.k) : []);
+  const eye = R.PUPIL_KEYS.some(k => M[k] != null);
+  return `REFLEX screening report\nAthlete: ${e.name}\nTime: ${new Date(e.time).toLocaleString()}\nMode: ${e.mode}\nResult: ${statusLabel(e.status)}\n` +
+    (e.mode === 'danger signs' ? `Danger signs: ${(e.flags || []).join(', ')}\n`
+      : `Eye test${e.simulated ? ' (simulated)' : ''}:\n${eye ? lines(R.PUPIL_KEYS) : '- not measured'}\nReflex game:\n${lines(R.GAME_KEYS)}\n`) +
+    `Recommendation: ${R.REC[e.status]}\nNote: screening aid only, not a medical diagnosis.`;
+}
+async function share(entry){
+  const e = entry || cur.last; if(!e) return; const txt = reportText(e);
   try{ if(navigator.share){ await navigator.share({ title:'REFLEX report', text:txt }); return } }catch(err){}
   try{ await navigator.clipboard.writeText(txt); toast('Report copied') }catch(err){ toast('Could not share') }
 }
@@ -305,6 +319,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if(g){ go(g.dataset.go); return }
   const m = e.target.closest('[data-mode]'); if(m){ if(selectMode(m.dataset.mode)) fx.play('select'); return }
   const at = e.target.closest('[data-athlete]'); if(at){ pickAthlete(+at.dataset.athlete); return }
+  const lg = e.target.closest('[data-log]'); if(lg){ share(D.logs.find(l => l.time === +lg.dataset.log)); return }
   const fl = e.target.closest('[data-flag]'); if(fl){ toggleFlag(fl); return }
 });
 document.querySelectorAll('.video-pick').forEach(i => i.addEventListener('change', onVideoFile));

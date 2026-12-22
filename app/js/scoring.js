@@ -47,6 +47,6 @@ R.fromSpace = function(j){
   const warnings = ((j.quality && j.quality.warnings) || []).map(w => R.API_WARNINGS[w.code] || w.message_id || w.code);
   if(!j.plr && !warnings.length) warnings.push(R.API_WARNINGS.flash_not_detected);
   return { t:c.t_s, d:c.diameter_mm.map(rel), onset:fl.onset_s != null ? fl.onset_s : null, offset:fl.offset_s != null ? fl.offset_s : null,
-    simulated:false, warnings, model:j.model, quality:j.quality,
+    simulated:false, warnings, model:j.model, quality:j.quality, flashSource:fl.source || 'none',
     features: j.plr ? { latency:p.latency_ms, amplitude:p.constriction_pct, mcv:pct(p.max_constriction_velocity_mm_s), mdv:pct(p.max_dilation_velocity_mm_s) } : {} };
 };
